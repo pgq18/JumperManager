@@ -152,7 +152,7 @@ def serve(args):
         elif (DATA / "update-resume.json").exists():
             from jumper_manager.update_install import resume_identity
             identity["update_id"] = resume_identity(ROOT)
-        server = AppServer(("127.0.0.1", args.port), None, BUNDLE_ROOT / "web", identity)
+        server = AppServer(("127.0.0.1", args.port), None, BUNDLE_ROOT / "web", identity, bundled=FROZEN)
         manager = Manager(ROOT, config_path=args.ssh_config)
         server.manager = manager
 

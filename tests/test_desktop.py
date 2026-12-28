@@ -217,6 +217,7 @@ class DesktopLifecycleTests(unittest.TestCase):
             app.serve(fixture.args)
             fixture.manager_factory.assert_called_once_with(fixture.root, config_path=None)
             self.assertEqual(fixture.server_factory.call_args.args[2], fixture.bundle / "web")
+            self.assertTrue(fixture.server_factory.call_args.kwargs["bundled"])
             self.assertEqual(fixture.tray_factory.call_args.args[:2], ("http://127.0.0.1:9876", fixture.data))
             self.assert_cleaned(fixture)
 

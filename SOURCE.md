@@ -1,19 +1,19 @@
 # Corresponding source
 
-JumperManager v1.2.5 is licensed under **AGPL-3.0-only**. The Windows and Linux
+JumperManager v1.2.6 is licensed under **AGPL-3.0-only**. The Windows and Linux
 executables in this release are built from the same application source at the
-`v1.2.5` tag:
+`v1.2.6` tag:
 
-https://github.com/pgq18/JumperManager/tree/v1.2.5
+https://github.com/pgq18/JumperManager/tree/v1.2.6
 
-The [v1.2.5 release](https://github.com/pgq18/JumperManager/releases/tag/v1.2.5)
+The [v1.2.6 release](https://github.com/pgq18/JumperManager/releases/tag/v1.2.6)
 provides these corresponding-source archives at no charge:
 
-- [JumperManager-Source-v1.2.5.zip](https://github.com/pgq18/JumperManager/releases/download/v1.2.5/JumperManager-Source-v1.2.5.zip):
+- [JumperManager-Source-v1.2.6.zip](https://github.com/pgq18/JumperManager/releases/download/v1.2.6/JumperManager-Source-v1.2.6.zip):
   the complete application source for both platforms, WebUI assets, tests,
   build scripts, pinned package requirements, license notices, and the matching
   pystray 0.19.5 and PyInstaller 6.22.3 source archives under `third-party-source/`.
-- [JumperManager-Linux-Source-v1.2.5.tar.gz](https://github.com/pgq18/JumperManager/releases/download/v1.2.5/JumperManager-Linux-Source-v1.2.5.tar.gz):
+- [JumperManager-Linux-Source-v1.2.6.tar.gz](https://github.com/pgq18/JumperManager/releases/download/v1.2.6/JumperManager-Linux-Source-v1.2.6.tar.gz):
   the same application source snapshot and build files, with the matching
   PyInstaller source archive for the Linux build.
 

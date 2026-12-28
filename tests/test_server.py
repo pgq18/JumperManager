@@ -87,11 +87,12 @@ class ServerTests(unittest.TestCase):
         self.web.mkdir()
         (self.web / "index.html").write_text("<!doctype html><title>测试</title>", encoding="utf-8")
         (self.web / "app.js").write_text("console.log('test');", encoding="utf-8")
+        (self.web / "styles.css").write_text("body { color: red; }", encoding="utf-8")
         (self.web / "private.json").write_text('{"secret":true}', encoding="utf-8")
         (self.root / "outside.html").write_text("private outside file", encoding="utf-8")
         self.manager = FakeManager()
         self.identity = {"app": "JumperManager", "instance_id": "test-instance"}
-        self.server = AppServer(("127.0.0.1", 0), self.manager, self.web, self.identity)
+        self.server = AppServer(("127.0.0.1", 0), self.manager, self.web, self.identity, bundled=True)
         self.thread = threading.Thread(target=self.server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True)
         self.thread.start()
         self.port = self.server.server_address[1]
@@ -393,6 +394,29 @@ class ServerTests(unittest.TestCase):
         status, headers, body = self.request("GET", "/app.js?version=1")
         self.assertEqual(status, 200)
         self.assertEqual(headers["Content-Type"], "text/javascript; charset=utf-8")
+
+    def test_bundle_survives_temp_cleanup_before_first_request(self):
+        expected = {name: (self.web / name).read_bytes() for name in ("index.html", "app.js", "styles.css")}
+        self.web.rename(self.root / "removed-web")
+        for url, name in (("/", "index.html"), ("/index.html", "index.html"),
+                          ("/app.js?v=1", "app.js"), ("/styles.css", "styles.css")):
+            with self.subTest(url=url):
+                status, headers, body = self.request("HEAD", url)
+                self.assertEqual((status, body, int(headers["Content-Length"])), (200, b"", len(expected[name])))
+                status, _, body = self.request("GET", url)
+                self.assertEqual((status, body), (200, expected[name]))
+        self.assertEqual(self.request("GET", "/api/ping")[0], 200)
+        self.web.mkdir()
+        (self.web / "app.js").write_text("unexpected replacement", encoding="utf-8")
+        (self.web / "extra.js").write_text("unexpected addition", encoding="utf-8")
+        self.assertEqual(self.request("GET", "/app.js")[2], expected["app.js"])
+        self.assertEqual(self.request("GET", "/extra.js")[0], 404)
+
+    def test_incomplete_bundle_is_reported_at_startup(self):
+        (self.web / "styles.css").unlink()
+        with self.assertRaisesRegex(RuntimeError, "styles.css"):
+            with AppServer(("127.0.0.1", 0), self.manager, self.web, self.identity, bundled=True):
+                pass
 
     def test_head_returns_headers_without_body(self):
         for path in ("/", "/app.js", "/api/session", "/api/state", "/missing"):

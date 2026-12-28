@@ -15,6 +15,39 @@ from urllib.parse import unquote, urlsplit
 
 LOGGER = logging.getLogger(__name__)
 MAX_BODY = 65536
+WEB_SUFFIXES = {".html", ".css", ".js", ".svg", ".png", ".ico", ".woff2"}
+REQUIRED_WEB_FILES = ("index.html", "app.js", "styles.css")
+
+
+def _read_asset(root: Path, relative: str):
+    resolved = (root / relative).resolve()
+    if not resolved.is_relative_to(root) or not resolved.is_file():
+        return None
+    suffix = resolved.suffix.lower()
+    if suffix not in WEB_SUFFIXES:
+        return None
+    content_type = {".js": "text/javascript", ".css": "text/css", ".html": "text/html",
+                    ".svg": "image/svg+xml"}.get(suffix) or mimetypes.guess_type(str(resolved))[0] or "application/octet-stream"
+    if content_type.startswith("text/"):
+        content_type += "; charset=utf-8"
+    return content_type, resolved.read_bytes()
+
+
+def _bundle_assets(root: Path):
+    # One-file builds extract to a temporary directory. It can be cleaned up
+    # while the tray or daemon is running, even before the first browser visit.
+    assets = {}
+    for path in root.rglob("*"):
+        if path.suffix.lower() not in WEB_SUFFIXES or path.is_symlink():
+            continue
+        name = path.relative_to(root).as_posix()
+        asset = _read_asset(root, name)
+        if asset is not None:
+            assets[name] = asset
+    for name in REQUIRED_WEB_FILES:
+        if name not in assets or not assets[name][1]:
+            raise RuntimeError(f"管理页面文件 {name} 缺失或为空，请重新启动或重新安装 JumperManager。")
+    return assets
 
 
 class AppServer(ThreadingHTTPServer):
@@ -23,9 +56,10 @@ class AppServer(ThreadingHTTPServer):
     # leave TIME_WAIT. It does not permit a second live listener without REUSEPORT.
     allow_reuse_address = os.name != "nt"
 
-    def __init__(self, address, manager, web_root: Path, identity: dict):
+    def __init__(self, address, manager, web_root: Path, identity: dict, *, bundled=False):
         self.manager = manager
         self.web_root = web_root.resolve()
+        self.web_assets = _bundle_assets(self.web_root) if bundled else None
         self.identity = identity
         self.token = secrets.token_urlsafe(32)
         self.shutting_down = False
@@ -152,17 +186,12 @@ class Handler(BaseHTTPRequestHandler):
 
     def _static(self, path):
         relative = unquote(path).lstrip("/") or "index.html"
-        resolved = (self.server.web_root / relative).resolve()
-        if not resolved.is_relative_to(self.server.web_root) or not resolved.is_file():
+        assets = self.server.web_assets
+        asset = assets.get(relative) if assets is not None else _read_asset(self.server.web_root, relative)
+        if asset is None:
             self._json(404, {"error": "页面不存在。"})
             return
-        if resolved.suffix.lower() not in {".html", ".css", ".js", ".svg", ".png", ".ico", ".woff2"}:
-            self._json(404, {"error": "资源不存在。"})
-            return
-        content = resolved.read_bytes()
-        content_type = {".js": "text/javascript", ".css": "text/css", ".html": "text/html", ".svg": "image/svg+xml"}.get(resolved.suffix.lower(), mimetypes.guess_type(str(resolved))[0] or "application/octet-stream")
-        if content_type.startswith("text/"):
-            content_type += "; charset=utf-8"
+        content_type, content = asset
         self._headers(200, content_type, len(content))
         if self.command != "HEAD":
             self.wfile.write(content)
